@@ -99,6 +99,11 @@ describe('authorizationCheckRoles', () => {
 		assert.equal(await service.authorizationCheckRoles('cid', user('user'), ['admin', 'user'], AND), false);
 	});
 
+	it('and: denies an empty list of required roles', async () => {
+		assert.equal(await service.authorizationCheckRoles('cid', user('admin'), [], AND), false);
+		assert.equal(await service.authorizationCheckClaims('cid', ['admin'], [], AND), false);
+	});
+
 	it('and: denies a user who satisfies none of them', async () => {
 		assert.equal(await service.authorizationCheckRoles('cid', user('guest'), ['admin'], AND), false);
 	});

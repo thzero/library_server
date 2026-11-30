@@ -27,6 +27,7 @@ class TestAdminService extends BaseAdminService {
 		super();
 		this.initialized = 0;
 		this.updates = [];
+		this.deletes = [];
 		this.fetched = fetched;
 	}
 
@@ -38,6 +39,7 @@ class TestAdminService extends BaseAdminService {
 	get _repository() {
 		return {
 			fetch: async (correlationId) => ({ success: this.fetched !== null, results: this.fetched, correlationId }),
+			delete: async (correlationId, id) => { this.deletes.push(id); return this._success(correlationId); },
 			update: async (correlationId, userId, value) => { this.updates.push(value); return this._successResponse(value, correlationId); }
 		};
 	}
@@ -100,4 +102,19 @@ describe('update', () => {
 
 beforeEach(() => {
 	service = null;
+});
+
+describe('delete', () => {
+	it('refuses without a valid acting user, before deleting', async () => {
+		const instance = newService(null);
+		assert.equal((await instance.delete('cid', null, 'thing-1')).success, false);
+		assert.equal((await instance.delete('cid', { id: '' }, 'thing-1')).success, false);
+		assert.deepEqual(instance.deletes, []);
+	});
+
+	it('deletes for a valid acting user', async () => {
+		const instance = newService(null);
+		assert.equal((await instance.delete('cid', user, 'thing-1')).success, true);
+		assert.deepEqual(instance.deletes, [ 'thing-1' ]);
+	});
 });

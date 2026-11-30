@@ -75,7 +75,7 @@ class BaseSecurityService extends Service {
 					return false;
 			}
 
-			return (logical === BaseSecurityService.logicalAnd);
+			return (logical === BaseSecurityService.logicalAnd) && (roles.length > 0);
 		}
 		catch (err) {
 			this._error('BaseSecurityService', 'authorizationCheckClaims', null, err, null, null, correlationId);
@@ -144,7 +144,7 @@ class BaseSecurityService extends Service {
 					return false;
 			}
 
-			return (logical === BaseSecurityService.logicalAnd);
+			return (logical === BaseSecurityService.logicalAnd) && (roles.length > 0);
 		}
 		catch (err) {
 			this._error('BaseSecurityService', 'authorizationCheckRoles', null, err, null, null, correlationId);
