@@ -32,7 +32,7 @@ class TestUserService extends BaseUserService {
 			fetchByGamerTag: async () => success(record()),
 			refreshSettings: async (correlationId, userId) => { calls.push([ 'refreshSettings', userId ]); return success({}); },
 			updateSettings: async (correlationId, userId) => { calls.push([ 'updateSettings', userId ]); return success({}); },
-			updateFromExternal: async (correlationId, id) => { calls.push([ 'updateFromExternal', id ]); return success({ id }); }
+			updateFromExternal: async (correlationId, id, user) => { calls.push([ 'updateFromExternal', id ]); this.stored = user; return success({ id }); }
 		};
 	}
 
@@ -47,6 +47,9 @@ const newService = () => {
 	service._serviceValidation = {
 		check: (correlationId) => service._success(correlationId),
 		settingRequestSchema: () => ({})
+	};
+	service._serviceAuth = {
+		getUser: async (correlationId, uid) => ({ id: uid, name: 'Verified Name', email: 'verified@example.com', picture: 'https://example.com/verified.png' })
 	};
 	return service;
 };
@@ -107,4 +110,67 @@ describe('BaseUserService, route methods', () => {
 			assert.deepEqual(response.results.roles, [ 'user', 'admin' ]);
 		});
 	}
+});
+
+describe('BaseUserService, validated values', () => {
+	const trimming = (service) => {
+		service._serviceValidation.check = (correlationId, schema, value) => {
+			const trim = (v) => String.isString(v) ? v.trim() : v;
+			if (value && (typeof value === 'object'))
+				return service._successResponse(Object.fromEntries(Object.entries(value).map(([ k, v ]) => [ k, trim(v) ])), correlationId);
+			return service._successResponse(trim(value), correlationId);
+		};
+		return service;
+	};
+
+	it('stores the validated settings, not the raw input', async () => {
+		const service = trimming(newService());
+		await service.updateSettings('cid', { userId: '  u1  ', settings: {} });
+		assert.deepEqual(service.calls, [ [ 'updateSettings', 'u1' ] ]);
+	});
+
+	it('refreshes with the validated id', async () => {
+		const service = trimming(newService());
+		await service.refreshSettings('cid', { userId: '  u1  ' });
+		assert.deepEqual(service.calls, [ [ 'refreshSettings', 'u1' ] ]);
+	});
+
+	it('falls back to the input when validation returns no value', async () => {
+		const service = newService();
+		await service.refreshSettings('cid', { userId: 'u1' });
+		assert.deepEqual(service.calls, [ [ 'refreshSettings', 'u1' ] ]);
+	});
+});
+
+describe('BaseUserService.updateForUser profile', () => {
+	it('takes name, email and picture from the auth provider, not the body', async () => {
+		const service = newService();
+		const response = await service.updateForUser('cid', owner, {
+			id: 'u1',
+			name: 'Admin',
+			email: 'ceo@victim.com',
+			picture: 'https://attacker.example/track.gif'
+		});
+		assert.equal(service._hasSucceeded(response), true);
+		assert.deepEqual(service.stored.external, {
+			id: 'u1',
+			name: 'Verified Name',
+			email: 'verified@example.com',
+			picture: 'https://example.com/verified.png'
+		});
+	});
+
+	it('refuses, and writes nothing, when the verified profile cannot be fetched', async () => {
+		const service = newService();
+		service._serviceAuth = { getUser: async () => null };
+		const response = await service.updateForUser('cid', owner, { id: 'u1', name: 'x' });
+		assert.equal(service._hasFailed(response), true);
+		assert.equal(service.calls.length, 0);
+	});
+
+	it('refuses when there is no auth service', async () => {
+		const service = newService();
+		service._serviceAuth = null;
+		assert.equal(service._hasFailed(await service.updateForUser('cid', owner, { id: 'u1' })), true);
+	});
 });

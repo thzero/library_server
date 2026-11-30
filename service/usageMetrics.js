@@ -48,6 +48,7 @@ class UsageMetricsService extends Service {
 		const validationResponse = this._serviceValidation.check(correlationId, this._serviceValidation.usageMetricsMeasurementTagParams, params ?? {});
 		if (this._hasFailed(validationResponse))
 			return validationResponse;
+		params = this._validated(validationResponse, params);
 
 		return await this._repositoryUsageMetrics.listing(correlationId, params);
 	}
@@ -66,6 +67,7 @@ class UsageMetricsService extends Service {
 		const validationResponse = this._serviceValidation.check(correlationId, this._serviceValidation.usageMetricsMeasurementTag, tag);
 		if (this._hasFailed(validationResponse))
 			return validationResponse;
+		tag = this._validated(validationResponse, tag);
 	
 		return await this._repositoryUsageMetrics.tag(correlationId, user ? user.id : null, tag);
 	}

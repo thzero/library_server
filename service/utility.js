@@ -80,7 +80,7 @@ class UtilityService extends Service {
 					this._logger.exception('UtilityService', 'logger', this._loggerClientData(content.ex), correlationId, true);
 					break;
 				case 'FATAL':
-					this._logger.fatal('UtilityService', 'logger', content.message, content.data, correlationId, true);
+					this._logger.fatal('UtilityService', 'logger', message, data, correlationId, true);
 					break;
 				case 'INFO':
 					this._logger.info('UtilityService', 'logger', message, data, correlationId, true);

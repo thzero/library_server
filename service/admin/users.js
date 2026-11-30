@@ -29,9 +29,14 @@ class BaseUsersAdminService extends BaseAdminService {
 		if (!this._allowsDelete)
 			return this._error('BaseUsersAdminService', 'delete', null, null, null, null, correlationId);
 
+		const validationResponse = this._validateUser(correlationId, user);
+		if (this._hasFailed(validationResponse))
+			return validationResponse;
+
 		const validationCheckIdResponse = this._serviceValidation.check(correlationId, this._serviceValidation.idSchema, id, null, this._validationCheckKey);
 		if (this._hasFailed(validationCheckIdResponse))
 			return validationCheckIdResponse;
+		id = this._validated(validationCheckIdResponse, id);
 
 		const fetchResponse = await this._serviceUser.fetch(correlationId, id);
 		if (this._hasFailed(fetchResponse))
@@ -58,11 +63,13 @@ class BaseUsersAdminService extends BaseAdminService {
 		const validationIdResponse = this._validateId(correlationId, id, 'adminUsers');
 		if (this._hasFailed(validationIdResponse))
 			return validationIdResponse;
+		id = this._validated(validationIdResponse, id);
 
 		this._logger.debug('BaseUsersAdminService', 'update', 'requestedUser', requestedUser, correlationId);
 		const validationCheckUsersUpdateResponse = this._serviceValidation.check(correlationId, this._serviceValidation.userUpdateSchema, requestedUser, null, this._validationCheckKey);
 		if (this._hasFailed(validationCheckUsersUpdateResponse))
 			return validationCheckUsersUpdateResponse;
+		requestedUser = this._validated(validationCheckUsersUpdateResponse, requestedUser);
 
 		const fetchRespositoryResponse = await this._repository.fetch(correlationId, id);
 		const fetchFailedResponse = this._fetchFailed('BaseUsersAdminService', fetchRespositoryResponse, correlationId);

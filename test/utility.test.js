@@ -245,6 +245,13 @@ describe('logger', () => {
 		assert.equal(logged[0].level, 'fatal');
 	});
 
+	it('truncates a client FATAL like every other level', async () => {
+		const instance = newLoggerService({ maxMessageLength: 10, maxDataLength: 20 });
+		await instance.logger('cid', { type: 'FATAL', message: 'x'.repeat(50), data: { big: 'y'.repeat(100) } });
+		assert.match(logged[0].message, /^x{10}\.\.\. \[truncated, 50 characters\]$/);
+		assert.equal(logged[0].data.truncated, true);
+	});
+
 	it('cuts a long message to the configured length', async () => {
 		const instance = newLoggerService({ maxMessageLength: 10 });
 		await instance.logger('cid', { type: 'INFO', message: 'x'.repeat(50) });

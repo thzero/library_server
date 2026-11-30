@@ -1,12 +1,27 @@
+import LibraryServerConstants from '../constants.js';
+
 import Service from './index.js';
 
 import NotImplementedError from '@thzero/library_common/errors/notImplemented.js';
 
 class BaseUserService extends Service {
+	constructor() {
+		super();
+
+		this._serviceAuth = null;
+	}
+
+	async init(injector) {
+		await super.init(injector);
+
+		this._serviceAuth = this._injector.getService(LibraryServerConstants.InjectorKeys.SERVICE_AUTH);
+	}
+
 	async fetch(correlationId, userId) {
 		const validationCheckExternalIdResponse = this._serviceValidation.check(correlationId, this._serviceValidation.externalIdSchema, userId);
 		if (this._hasFailed(validationCheckExternalIdResponse))
 			return validationCheckExternalIdResponse;
+		userId = this._validated(validationCheckExternalIdResponse, userId);
 
 		const respositoryResponse = await this._repositoryUser.fetch(correlationId, userId);
 		return respositoryResponse;
@@ -16,6 +31,7 @@ class BaseUserService extends Service {
 		const validationCheckExternalIdResponse = this._serviceValidation.check(correlationId, this._serviceValidation.externalIdSchema, externalUserId);
 		if (this._hasFailed(validationCheckExternalIdResponse))
 			return validationCheckExternalIdResponse;
+		externalUserId = this._validated(validationCheckExternalIdResponse, externalUserId);
 
 		const respositoryResponse = await this._repositoryUser.fetchByExternalId(correlationId, externalUserId);
 		return respositoryResponse;
@@ -25,6 +41,7 @@ class BaseUserService extends Service {
 		const validationRequestedGamerIdResponse = this._serviceValidation.check(correlationId, this._serviceValidation.gamerIdSchema, requestedGamerId);
 		if (this._hasFailed(validationRequestedGamerIdResponse))
 			return validationRequestedGamerIdResponse;
+		requestedGamerId = this._validated(validationRequestedGamerIdResponse, requestedGamerId);
 
 		const respositoryResponse = await this._repositoryUser.fetchByGamerId(correlationId, requestedGamerId);
 		return respositoryResponse;
@@ -34,6 +51,7 @@ class BaseUserService extends Service {
 		const validationRequestedGamerTagResponse = this._serviceValidation.check(correlationId, this._serviceValidation.gamerTagSchema, requestedUserGamerTag);
 		if (this._hasFailed(validationRequestedGamerTagResponse))
 			return validationRequestedGamerTagResponse;
+		requestedUserGamerTag = this._validated(validationRequestedGamerTagResponse, requestedUserGamerTag);
 
 		const respositoryResponse = await this._repositoryUser.fetchByGamerTag(correlationId, requestedUserGamerTag);
 		return respositoryResponse;
@@ -43,6 +61,7 @@ class BaseUserService extends Service {
 		const validationCheckExternalIdResponse = this._serviceValidation.check(correlationId, this._serviceValidation.settingsRefreshSchema, params);
 		if (this._hasFailed(validationCheckExternalIdResponse))
 			return validationCheckExternalIdResponse;
+		params = this._validated(validationCheckExternalIdResponse, params);
 
 		const respositoryResponse = await this._repositoryUser.refreshSettings(correlationId, params.userId);
 		return respositoryResponse;
@@ -52,6 +71,7 @@ class BaseUserService extends Service {
 		const validationCheckExternalUserResponse = this._serviceValidation.check(correlationId, this._serviceValidation.externalUserSchema, externalUser);
 		if (this._hasFailed(validationCheckExternalUserResponse))
 			return validationCheckExternalUserResponse;
+		externalUser = this._validated(validationCheckExternalUserResponse, externalUser);
 
 		let user = null;
 		const respositoryResponse = await this._repositoryUser.fetchByExternalId(correlationId, externalUser.id, true);
@@ -82,6 +102,7 @@ class BaseUserService extends Service {
 		const validationCheckSettingsResponse = this._serviceValidation.check(correlationId, this._serviceValidation.settingRequestSchema(), requestedSettings);
 		if (this._hasFailed(validationCheckSettingsResponse))
 			return validationCheckSettingsResponse;
+		requestedSettings = this._validated(validationCheckSettingsResponse, requestedSettings);
 
 		const validationSettingsResponse = await this._updateSettingsValidation(correlationId, requestedSettings);
 		if (this._hasFailed(validationSettingsResponse))
@@ -120,7 +141,16 @@ class BaseUserService extends Service {
 		if (!user || !externalUser || String.isNullOrEmpty(externalId) || (externalUser.id !== externalId))
 			return this._error('BaseUserService', 'updateForUser', 'Not authorized.', null, null, null, correlationId);
 
-		return await this.update(correlationId, externalUser);
+		const profile = await this._verifiedProfile(correlationId, externalId);
+		if (!profile)
+			return this._error('BaseUserService', 'updateForUser', 'Unable to fetch the verified profile.', null, null, null, correlationId);
+
+		return await this.update(correlationId, {
+			id: externalId,
+			name: profile.name ?? null,
+			email: profile.email ?? null,
+			picture: profile.picture ?? null
+		});
 	}
 
 	async updateSettingsForUser(correlationId, user, requestedSettings) {
@@ -129,6 +159,13 @@ class BaseUserService extends Service {
 			return ownerResponse;
 
 		return await this.updateSettings(correlationId, requestedSettings);
+	}
+
+	async _verifiedProfile(correlationId, externalId) {
+		if (!this._serviceAuth || (typeof this._serviceAuth.getUser !== 'function'))
+			return null;
+
+		return await this._serviceAuth.getUser(correlationId, externalId);
 	}
 
 	_publicUser(value) {

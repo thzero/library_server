@@ -15,6 +15,10 @@ class ServerService extends Service {
 		this._logger.debug('Service', '_validateUser', 'userId', user.id, correlationId);
 		return this._success(correlationId);
 	}
+
+	_validated(response, value) {
+		return (response && (response.results !== undefined) && (response.results !== null)) ? response.results : value;
+	}
 }
 
 export default ServerService;
