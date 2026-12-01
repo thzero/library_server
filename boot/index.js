@@ -607,7 +607,7 @@ class BootMain {
 		if (grpc) {
 			opts.grpc = {
 				port: grpc ? grpc.port : null,
-				secure: grpc ? (grpc.secure ? grpc.secure : false) : false
+				secure: grpc.secure !== false
 			};
 		}
 
